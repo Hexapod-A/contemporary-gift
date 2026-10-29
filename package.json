@@ -1,0 +1,27 @@
+{
+  "name": "contemporary-gift",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "build:static": "node scripts/build-static.mjs",
+    "test": "node --test test/site.test.mjs"
+  },
+  "dependencies": {
+    "next": "15.5.4",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "@supabase/supabase-js": "^2.58.0"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17",
+    "postcss": "^8.4.49",
+    "autoprefixer": "^10.4.20",
+    "typescript": "^5.6.3",
+    "@types/react": "^19.1.0",
+    "@types/node": "^22.10.0",
+    "@types/react-dom": "^19.1.0"
+  }
+}

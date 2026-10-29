@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Fonts from the old site's theme: the pink script headings and the feature icons. */
+@font-face { font-family: "Greatest Richmond"; src: url("/fonts/GreatestRichmond.woff") format("woff"); font-display: swap; }
+@font-face { font-family: "freshio-icon"; src: url("/fonts/freshio2-icon.woff2") format("woff2"); font-display: block; }
+
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+/* Horizontal scrollers (product tabs, filters) without a visible scrollbar */
+.no-scrollbar { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+body { @apply bg-white font-sans text-ink antialiased; overflow-x: hidden; }
+:focus-visible { outline: 2px solid #e0457b; outline-offset: 2px; }
+
+.ficon { font-family: "freshio-icon"; font-style: normal; line-height: 1; }
+
+@layer components {
+  .btn-pink { @apply inline-flex items-center justify-center gap-2 rounded-full bg-pink px-7 py-3 text-sm font-bold text-white transition hover:bg-pink-dark; }
+  .btn-forest { @apply inline-flex items-center justify-center gap-2 rounded-full bg-forest px-7 py-3 text-sm font-bold text-white transition hover:bg-forest-light; }
+  .field { @apply w-full rounded-lg border border-line bg-white px-4 py-3 text-sm outline-none transition focus:border-pink; }
+  /* "Latest Arrivals" style script line above each section title */
+  .section-sub { @apply font-script text-[26px] leading-none text-muted lg:text-[32px]; }
+  /* "New Products" style title: bold pink */
+  .section-title { @apply mt-1 text-[30px] font-extrabold leading-tight text-pink lg:text-[44px]; }
+  .link-cta { @apply inline-flex items-center gap-1 border-b border-ink pb-0.5 text-[13px] font-bold uppercase tracking-wide text-ink transition hover:border-pink hover:text-pink; }
+}
