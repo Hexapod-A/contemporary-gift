@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import PageBanner from "@/components/PageBanner";
-import { site } from "@/lib/site";
+import { getSite } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "About Us" };
 
@@ -10,7 +10,8 @@ const cards = [
   { img: "/images/about-3.jpg", alt: "Walkers crisps on a pink background", title: "HOW WE WORK", text: "We source, import, and retail authentic products from the US and UK, ensuring you have convenient access to the brands and products you love, all in one place." },
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const site = await getSite();
   return (
     <>
       <PageBanner title="About Us" />

@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import PageBanner from "@/components/PageBanner";
 import ContactForm from "@/components/ContactForm";
 import { ClockIcon, MailIcon, PinIcon } from "@/components/Icons";
-import { site } from "@/lib/site";
+import { getSite } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "Contact Us" };
 
-// Phone, WhatsApp and address come from lib/site.ts and only show once they are filled in there.
-export default function ContactPage() {
+// Phone, WhatsApp and address come from the admin panel (or lib/site.ts) and only show once they are filled in.
+export default async function ContactPage() {
+  const site = await getSite();
   const contactLines = [
     site.phone ? { label: "Phone", value: site.phone, href: site.phoneHref || undefined } : null,
     { label: "Email", value: site.email, href: `mailto:${site.email}` },

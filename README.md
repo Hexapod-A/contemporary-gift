@@ -18,10 +18,12 @@ The site runs without any keys. If the environment variables are missing, it use
 | Contact (details, form, map) | `app/contact` |
 | About (story, delivery, FAQs) | `app/about` |
 | Paystack verification (server) | `app/api/paystack/verify/route.ts` |
+| Admin panel (owner/staff only) | `app/admin/*`, `app/api/admin/*`, `components/admin/*`, `lib/admin/*` |
 
 ## Where to change things
 
-- **Phone, email, address, social links, delivery fee:** `lib/site.ts`
+- **Phone, WhatsApp, email, address, hours, social links, delivery fee, homepage banner texts, FAQs:** the admin panel at `/admin`
+  (Content & FAQs, Settings). `lib/site.ts` and `data/faq.ts` are the defaults used until something is saved there.
 - **Brand colours:** `tailwind.config.ts`
 - **Demo products and categories:** `data/products.ts` (images in `public/images/products/`)
 - **Logo:** `public/images/logo.png`
@@ -148,8 +150,53 @@ Add them in Vercel, then redeploy.
 
 ### Editing the chat answers
 
-Edit the questions and answers in `data/faq.ts` (the /faq page uses the same list). Hours, phone, email and WhatsApp
-come from `lib/site.ts`. Extra words the bot should understand (e.g. "ship" means delivery) are in `lib/chatbot.ts`.
+Edit the questions and answers in the admin panel under **Content & FAQs** (the /faq page uses the same list; `data/faq.ts` is the default).
+Hours, phone, email and WhatsApp come from the same page (defaults in `lib/site.ts`). Extra words the bot should understand (e.g. "ship" means delivery) are in `lib/chatbot.ts`.
+
+## 5. Admin panel (`/admin`)
+
+Open `https://YOUR-SITE/admin` (now: https://contemporary-gift.vercel.app/admin). It works well on a phone.
+
+| Page | What you can do |
+| --- | --- |
+| Dashboard | Sales today and last 7 days (₦), order counts, new customers, abandoned carts, low-stock list, recent orders |
+| Orders | Search, filter by status and date, open an order, change its status (pending, paid, processing, shipped, delivered, cancelled, refunded), resend the confirmation email |
+| Products | Search/filter, add, edit, delete (products in past orders are hidden instead), price in ₦, old price, stock, low-stock level, category, photo upload, Featured / Best seller / Top rated / New / Special, visible or hidden |
+| Categories | Add, rename, delete (only when no products use it) |
+| Customers & users | Search, see each person's orders, change role (customer, staff, admin), disable/enable, delete (past orders are kept) |
+| Abandoned carts | Unpaid saved carts, send a reminder now, mark recovered |
+| Content & FAQs | Phone, WhatsApp number, email, address, opening hours, map, social links, homepage banner texts, the FAQ list (used by /faq and the chat bubble) |
+| Settings | Delivery fee, free-delivery amount, default low-stock level, alert email and alert phone |
+
+**Roles.** `admin` can do everything. `staff` can do everything except Customers & users and Settings. `customer` can't open the panel.
+Every `/api/admin/*` route checks the signed-in user's role on the server before it reads or changes anything; the
+service role key stays on the server.
+
+**Demo mode.** While the Supabase keys are not set, `/admin` runs on the demo products with sample orders, customers and carts.
+Sign in with `admin@demo` / `demo1234` (shown on the sign-in page only in demo mode). Changes are kept in that browser only
+("Reset demo data" in the menu starts over). Once Supabase is connected, the demo login disappears.
+
+### Switching the admin panel on for real
+
+1. Do steps 1 (Supabase) above, including the automations migration, and add the Supabase env vars in Vercel. Redeploy.
+2. In **Supabase > SQL Editor**, run `supabase/migrations/20261029_admin.sql`. It adds the `profiles` table with the
+   `role` column (customer / staff / admin), the `faqs` and `settings` tables, and the public **`product-images`** storage bucket
+   for product photos.
+3. On the live site, go to **Account** and create your login (confirm the email if Supabase asks).
+4. Make yourself admin. In **SQL Editor** run (with your email):
+
+   ```sql
+   update public.profiles set role = 'admin' where email = 'you@example.com';
+   ```
+
+5. Open `/admin` and sign in with that email and password. Give staff accounts their role from **Customers & users**.
+
+Optional: under Settings, fill in the alert email/phone (otherwise `STORE_ALERT_EMAIL` / `STORE_ALERT_PHONE` are used).
+"Resend confirmation" and "Send reminder now" need the email keys (`RESEND_API_KEY`, `MAIL_FROM`) and, for reminders,
+`NEXT_PUBLIC_SITE_URL` and `CRON_SECRET`. No new environment variables are needed for the admin panel itself.
+
+Prices: the panel takes prices in ₦ and works in whole kobo internally, so ₦2,916.67 is stored exactly
+(the `price` column stays `numeric(12,2)` Naira, which the checkout already uses). Saved changes show on the shop at once.
 
 ## Tests
 
@@ -158,7 +205,7 @@ npm test
 ```
 
 Checks the pages, viewport tags, product data, images and that no placeholder text is left in the build (run `npm run build:static` first),
-plus unit tests for stock, low-stock alerts, cart links, chat answers, SMS numbers and the order email (`npm run test:unit`).
+plus unit tests for stock, low-stock alerts, cart links, chat answers, SMS numbers, the order email, the admin role guard and kobo prices (`npm run test:unit`).
 
 ## Photo credits
 

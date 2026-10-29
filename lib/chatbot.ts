@@ -1,7 +1,12 @@
 // The FAQ chat bubble's brain: plain keyword + fuzzy matching, no paid AI service.
 // Answers come from John's FAQ entries (data/faq.ts) and the shop details in lib/site.ts.
-import { faqs, type Faq } from "../data/faq";
-import { site } from "./site";
+import { faqs as defaultFaqs, type Faq } from "../data/faq";
+import { site as defaultSite, type Site } from "./site";
+
+// The FAQ list and shop details the answers come from: the ones saved in the admin panel when
+// the bubble passes them in, otherwise data/faq.ts and lib/site.ts.
+let site: Site = defaultSite;
+let faqs: Faq[] = defaultFaqs;
 
 export type BotReply = { text: string; topic: string; showContact?: boolean };
 
@@ -91,7 +96,7 @@ export function matchTopic(question: string): { topic: string | null; score: num
     // The first keyword of a topic is its strongest signal; "products" is generic, so it weighs less.
     const primary = t.topic === "products" ? 1.5 : 3;
     for (const k of keys) if (t.keys.includes(k)) score += t.keys[0] === k ? primary : 1;
-    if (t.faq != null) {
+    if (t.faq != null && faqs[t.faq]) {
       const qWords = new Set(normalize(faqs[t.faq].q).filter((w) => !STOP.has(w)).map(canon));
       for (const k of keys) if (k !== "products" && qWords.has(k)) score += 0.5;
     }
@@ -115,7 +120,9 @@ function sentence(f: Faq) {
 }
 
 /** The reply the chat bubble shows for a question. */
-export function reply(question: string): BotReply {
+export function reply(question: string, ctx?: { site?: Site; faqs?: Faq[] }): BotReply {
+  site = ctx?.site ?? defaultSite;
+  faqs = ctx?.faqs?.length ? ctx.faqs : defaultFaqs;
   const words = normalize(question);
   if (!words.length) return { text: "Type a question, or tap one of the suggestions below.", topic: "empty" };
   const meaningful = words.filter((w) => !STOP.has(w));
@@ -128,7 +135,7 @@ export function reply(question: string): BotReply {
 
   const { topic } = matchTopic(question);
   const t = TOPICS.find((x) => x.topic === topic);
-  if (t?.faq != null) {
+  if (t?.faq != null && faqs[t.faq]) {
     const f = faqs[t.faq];
     let text = sentence(f);
     if (topic === "contact") {

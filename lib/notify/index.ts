@@ -45,24 +45,26 @@ async function write(db: SupabaseClient, changes: StockChange[]) {
 }
 
 /** Emails (and optionally texts) the owner about products that just went low or out. */
-export async function sendLowStockAlerts(changes: StockChange[]) {
+export type AlertTargets = { email?: string | null; phone?: string | null };
+
+export async function sendLowStockAlerts(changes: StockChange[], to: AlertTargets = {}) {
   const items: LowStockItem[] = changes.filter((c) => c.alert).map((c) => ({ name: c.name, after: c.after, threshold: c.threshold, alert: c.alert! }));
   if (!items.length) return { sent: 0 };
   const mail = lowStockEmail(items);
   await Promise.allSettled([
-    sendEmail(process.env.STORE_ALERT_EMAIL, mail.subject, mail.html),
-    process.env.STORE_ALERT_PHONE ? sendSms(process.env.STORE_ALERT_PHONE, lowStockSms(items)) : Promise.resolve(null),
+    sendEmail(to.email || process.env.STORE_ALERT_EMAIL, mail.subject, mail.html),
+    (to.phone || process.env.STORE_ALERT_PHONE) ? sendSms((to.phone || process.env.STORE_ALERT_PHONE)!, lowStockSms(items)) : Promise.resolve(null),
   ]);
   return { sent: items.length };
 }
 
 /** Customer email + SMS and the owner's new-order email. */
-export async function sendOrderNotifications(o: OrderInfo) {
+export async function sendOrderNotifications(o: OrderInfo, to: AlertTargets = {}, opts: { ownerAlert?: boolean } = {}) {
   const c = orderConfirmationEmail(o);
   const owner = newOrderAlertEmail(o);
   await Promise.allSettled([
     sendEmail(o.email, c.subject, c.html, c.text),
     sendSms(o.phone, orderSms(o)),
-    sendEmail(process.env.STORE_ALERT_EMAIL, owner.subject, owner.html),
+    opts.ownerAlert === false ? Promise.resolve(null) : sendEmail(to.email || process.env.STORE_ALERT_EMAIL, owner.subject, owner.html),
   ]);
 }

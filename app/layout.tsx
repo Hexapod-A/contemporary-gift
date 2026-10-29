@@ -6,7 +6,15 @@ import Footer from "@/components/Footer";
 import MobileBar from "@/components/MobileBar";
 import ChatBot from "@/components/ChatBot";
 import { CartProvider } from "@/components/CartProvider";
+import SiteChrome from "@/components/SiteChrome";
 import { site } from "@/lib/site";
+import { getCategories } from "@/lib/catalog";
+import { getFaqs, getSite } from "@/lib/settings";
+import { SiteProvider } from "@/lib/site-context";
+
+// Store details, FAQs and categories saved in the admin panel refresh every 5 minutes
+// (and straight away when they are saved there).
+export const revalidate = 300;
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
 const playfair = Playfair_Display({ subsets: ["latin"], variable: "--font-playfair", display: "swap" });
@@ -22,17 +30,18 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#e0457b" };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const [live, faqs, categories] = await Promise.all([getSite(), getFaqs(), getCategories()]);
   return (
     <html lang="en" className={`${jakarta.variable} ${playfair.variable} ${cinzel.variable}`}>
       <body>
-        <CartProvider>
-          <Header />
-          <main id="main">{children}</main>
-          <Footer />
-          <MobileBar />
-          <ChatBot />
-        </CartProvider>
+        <SiteProvider value={{ site: live, faqs, categories }}>
+          <CartProvider>
+            <SiteChrome header={<Header />} footer={<><Footer site={live} categories={categories} /><MobileBar /><ChatBot /></>}>
+              {children}
+            </SiteChrome>
+          </CartProvider>
+        </SiteProvider>
       </body>
     </html>
   );

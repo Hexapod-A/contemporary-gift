@@ -1,3 +1,5 @@
-import { site } from "./site";
+import { site as defaultSite } from "./site";
 
-export const deliveryFor = (subtotal: number) => (subtotal === 0 || subtotal >= site.freeDeliveryFrom ? 0 : site.deliveryFee);
+// The fee and the free-delivery level can be changed in the admin panel (Settings); pass those in.
+export const deliveryFor = (subtotal: number, s: { deliveryFee: number; freeDeliveryFrom: number } = defaultSite) =>
+  subtotal === 0 || subtotal >= s.freeDeliveryFrom ? 0 : s.deliveryFee;

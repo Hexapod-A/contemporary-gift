@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { naira, toKobo } from "@/lib/format";
 import { deliveryFor } from "@/lib/pricing";
-import { site } from "@/lib/site";
+import { useSite } from "@/lib/site-context";
 import { getSupabase } from "@/lib/supabase";
 import { useCart } from "../CartProvider";
 import { TrashIcon } from "../Icons";
@@ -27,9 +27,10 @@ function loadPaystack(): Promise<void> {
 }
 
 export default function CartClient() {
+  const site = useSite();
   const { lines, setQty, remove, subtotal, clear, rememberEmail } = useCart();
   const [status, setStatus] = useState<{ kind: "idle" | "busy" | "ok" | "error"; msg?: string }>({ kind: "idle" });
-  const delivery = deliveryFor(subtotal);
+  const delivery = deliveryFor(subtotal, site);
   const total = subtotal + delivery;
 
   const checkout = async (e: React.FormEvent<HTMLFormElement>) => {

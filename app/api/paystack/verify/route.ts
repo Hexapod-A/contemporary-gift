@@ -5,6 +5,7 @@ import { decrementStock, sendLowStockAlerts, sendOrderNotifications } from "@/li
 import { orderNumber, type OrderInfo } from "@/lib/notify/templates";
 import { deliveryFor } from "@/lib/pricing";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { getPrivateSettings, getSite } from "@/lib/settings";
 
 // Called by the cart after the Paystack popup reports success.
 // 1. Asks Paystack whether the payment really succeeded (secret key, server side only).
@@ -46,7 +47,7 @@ export async function POST(req: Request) {
     return { product: p, qty: Math.max(1, Math.floor(i.qty)) };
   });
   const subtotal = lines.reduce((n, l) => n + l.product.price * l.qty, 0);
-  const delivery = deliveryFor(subtotal);
+  const delivery = deliveryFor(subtotal, await getSite());
   const total = subtotal + delivery;
   if (tx.data.amount !== toKobo(total) || tx.data.currency !== "NGN") {
     return NextResponse.json({ ok: false, error: "Amount paid does not match the order total." }, { status: 409 });
@@ -68,7 +69,8 @@ export async function POST(req: Request) {
   const db = getSupabaseAdmin();
   if (!db) {
     // No database: still confirm to the customer and the owner (once per request).
-    after(() => sendOrderNotifications(info(null)).catch((e) => console.error("[order] notify failed", e)));
+    const alertTo = await getPrivateSettings();
+    after(() => sendOrderNotifications(info(null), { email: alertTo.alertEmail, phone: alertTo.alertPhone }).catch((e) => console.error("[order] notify failed", e)));
     return NextResponse.json({ ok: true, saved: false, reference: body.reference });
   }
 
@@ -95,6 +97,7 @@ export async function POST(req: Request) {
     .single();
   if (error || !order) return NextResponse.json({ ok: false, error: "Payment received but the order could not be saved. Please contact us." }, { status: 500 });
 
+  const alertTo = await getPrivateSettings();
   if (firstTime) {
     await db.from("order_items").delete().eq("order_id", order.id);
     await db.from("order_items").insert(
@@ -103,7 +106,7 @@ export async function POST(req: Request) {
     after(async () => {
       try {
         const changes = await decrementStock(db, lines.map((l) => ({ id: l.product.id, qty: l.qty })));
-        await sendLowStockAlerts(changes);
+        await sendLowStockAlerts(changes, { email: alertTo.alertEmail, phone: alertTo.alertPhone });
       } catch (e) {
         console.error("[order] stock update failed", e);
       }
@@ -112,7 +115,7 @@ export async function POST(req: Request) {
       } catch (e) {
         console.error("[order] cart recovery mark failed", e);
       }
-      await sendOrderNotifications(info(order.id)).catch((e) => console.error("[order] notify failed", e));
+      await sendOrderNotifications(info(order.id), { email: alertTo.alertEmail, phone: alertTo.alertPhone }).catch((e) => console.error("[order] notify failed", e));
     });
   }
 

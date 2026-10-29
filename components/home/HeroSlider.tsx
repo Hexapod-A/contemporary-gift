@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { site } from "@/lib/site";
+import { getSite } from "@/lib/settings";
 
 // Hero: photo background, pink script line, big white title, pink "Shop now" button.
-export default function HeroSlider() {
+export default async function HeroSlider() {
+  const site = await getSite();
   return (
     <section aria-label="Welcome" className="relative overflow-hidden bg-[#cfd0cc]">
       <img src="/images/hero.jpg" alt="UK snacks and drinks on a table" className="absolute inset-0 h-full w-full object-cover object-[70%_50%]" fetchPriority="high" />

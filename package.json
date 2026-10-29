@@ -7,8 +7,8 @@
     "build": "next build",
     "start": "next start",
     "build:static": "node scripts/build-static.mjs",
-    "test": "node --import tsx --test test/site.test.mjs test/automations.test.ts",
-    "test:unit": "node --import tsx --test test/automations.test.ts"
+    "test": "node --import tsx --test test/site.test.mjs test/automations.test.ts test/admin.test.ts",
+    "test:unit": "node --import tsx --test test/automations.test.ts test/admin.test.ts"
   },
   "dependencies": {
     "next": "15.5.28",

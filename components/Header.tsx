@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { categories } from "@/data/products";
-import { site } from "@/lib/site";
+import { useCategories, useSite } from "@/lib/site-context";
 import { useCart } from "./CartProvider";
 import { CartIcon, ChevronRight, CloseIcon, HeadsetIcon, HeartIcon, MenuIcon, SearchIcon, UserIcon } from "./Icons";
 
@@ -17,6 +16,8 @@ export const nav = [
 ];
 
 export default function Header() {
+  const site = useSite();
+  const categories = useCategories();
   const [open, setOpen] = useState(false);
   const [catsOpen, setCatsOpen] = useState(false);
   const { count, wishlist } = useCart();

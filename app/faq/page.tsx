@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import PageBanner from "@/components/PageBanner";
-import { faqs } from "@/data/faq";
+import { getFaqs } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "FAQs" };
 
-export default function FaqPage() {
+export default async function FaqPage() {
+  const faqs = await getFaqs();
   return (
     <>
       <PageBanner title="FAQs" />

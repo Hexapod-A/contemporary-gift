@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { quickReplies, reply } from "@/lib/chatbot";
-import { site } from "@/lib/site";
+import { useFaqs, useSite } from "@/lib/site-context";
 
 // Floating FAQ helper (bottom-right). Answers from data/faq.ts + lib/site.ts in the browser,
 // so it works on the static site too. No AI service, no keys.
 type Msg = { from: "bot" | "me"; text: string; contact?: boolean };
 
-const greeting: Msg = { from: "bot", text: `Hi! Welcome to ${site.name}. Ask me about our products, delivery, store hours or how to reach us.` };
+const greetingFor = (name: string): Msg => ({ from: "bot", text: `Hi! Welcome to ${name}. Ask me about our products, delivery, store hours or how to reach us.` });
 
 function ChatIcon({ className = "" }: { className?: string }) {
   return (
@@ -21,6 +21,7 @@ function ChatIcon({ className = "" }: { className?: string }) {
 }
 
 function ContactActions() {
+  const site = useSite();
   return (
     <div className="mt-2 flex flex-wrap gap-2">
       {site.whatsapp && (
@@ -36,8 +37,10 @@ function ContactActions() {
 }
 
 export default function ChatBot() {
+  const site = useSite();
+  const faqs = useFaqs();
   const [open, setOpen] = useState(false);
-  const [msgs, setMsgs] = useState<Msg[]>([greeting]);
+  const [msgs, setMsgs] = useState<Msg[]>(() => [greetingFor(site.name)]);
   const [text, setText] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -57,7 +60,7 @@ export default function ChatBot() {
   const ask = (q: string) => {
     const question = q.trim();
     if (!question) return;
-    const r = reply(question);
+    const r = reply(question, { site, faqs });
     setMsgs((m) => [...m, { from: "me", text: question }, { from: "bot", text: r.text, contact: r.showContact }]);
     setText("");
   };

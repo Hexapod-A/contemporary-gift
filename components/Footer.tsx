@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { categories } from "@/data/products";
-import { site } from "@/lib/site";
+import { categories as defaultCategories, type Category } from "@/data/products";
+import { site as defaultSite, type Site } from "@/lib/site";
 import { FacebookIcon, HeadsetIcon, InstagramIcon, TwitterIcon, YoutubeIcon } from "./Icons";
 import BackToTop from "./BackToTop";
 
-export default function Footer() {
+export default function Footer({ site = defaultSite, categories = defaultCategories }: { site?: Site; categories?: Category[] }) {
   const col = "text-[15px] font-bold uppercase tracking-wider text-white";
   const link = "block py-1.5 text-sm text-white/70 transition hover:text-pink-soft";
   return (

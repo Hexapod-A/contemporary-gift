@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { naira } from "@/lib/format";
-import { site } from "@/lib/site";
+import { useSite } from "@/lib/site-context";
 import { getSupabase, hasSupabase } from "@/lib/supabase";
 
 type Order = { id: number; reference: string; amount: number; status: string; created_at: string; order_items: { product_name: string; quantity: number }[] };
 
 export default function AccountClient() {
+  const site = useSite();
   const sb = getSupabase();
   const [user, setUser] = useState<User | null>(null);
   const [mode, setMode] = useState<"login" | "signup">("login");

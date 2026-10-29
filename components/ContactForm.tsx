@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { site } from "@/lib/site";
+import { useSite } from "@/lib/site-context";
 
 // Opens the visitor's email app with the message filled in.
 // To receive messages directly, swap this for a Supabase insert or a form service.
 export default function ContactForm() {
+  const site = useSite();
   const [sent, setSent] = useState(false);
   return (
     <form

@@ -1,5 +1,5 @@
 // John's FAQ entries, word for word. Used by the /faq page and the chat bubble.
-// Edit the questions and answers here; both places update together.
+// These are the defaults. Once the admin panel (Content & FAQs) saves a list, that list is used instead.
 
 export type Faq = { q: string; a: string };
 
