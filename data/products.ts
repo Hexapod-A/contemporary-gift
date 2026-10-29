@@ -16,7 +16,8 @@ export type Product = {
   rating: number;
   description: string;
   tags: string[]; // featured | new | bestseller | toprated | special
-  stock: number;
+  stock: number; // units in stock (Supabase: products.stock)
+  lowStockThreshold?: number; // "Only X left" shows at or below this (default 5)
 };
 
 // Same category list as the old site's footer.

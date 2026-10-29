@@ -4,6 +4,7 @@ import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import MobileBar from "@/components/MobileBar";
+import ChatBot from "@/components/ChatBot";
 import { CartProvider } from "@/components/CartProvider";
 import { site } from "@/lib/site";
 
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main id="main">{children}</main>
           <Footer />
           <MobileBar />
+          <ChatBot />
         </CartProvider>
       </body>
     </html>

@@ -27,7 +27,7 @@ function loadPaystack(): Promise<void> {
 }
 
 export default function CartClient() {
-  const { lines, setQty, remove, subtotal, clear } = useCart();
+  const { lines, setQty, remove, subtotal, clear, rememberEmail } = useCart();
   const [status, setStatus] = useState<{ kind: "idle" | "busy" | "ok" | "error"; msg?: string }>({ kind: "idle" });
   const delivery = deliveryFor(subtotal);
   const total = subtotal + delivery;
@@ -36,6 +36,7 @@ export default function CartClient() {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const customer = { name: String(f.get("name")), email: String(f.get("email")), phone: String(f.get("phone")), address: String(f.get("address")) };
+    rememberEmail(customer.email, customer.name);
     if (!PAYSTACK_KEY) {
       setStatus({ kind: "error", msg: `Online payment is not available yet. ${site.phone ? `Call or WhatsApp us on ${site.phone}` : `Email us at ${site.email}`} to complete your order.` });
       return;
@@ -134,7 +135,7 @@ export default function CartClient() {
           <p className="mt-2 text-xs text-muted">Free delivery on orders from {naira(site.freeDeliveryFrom)}.</p>
           <div className="mt-6 space-y-3">
             <label className="block"><span className="sr-only">Full name</span><input name="name" required placeholder="Full name" className="field" /></label>
-            <label className="block"><span className="sr-only">Email</span><input name="email" type="email" required placeholder="Email address" className="field" /></label>
+            <label className="block"><span className="sr-only">Email</span><input name="email" type="email" required placeholder="Email address" className="field" onBlur={(e) => rememberEmail(e.currentTarget.value, (e.currentTarget.form?.elements.namedItem("name") as HTMLInputElement | null)?.value)} /></label>
             <label className="block"><span className="sr-only">Phone</span><input name="phone" type="tel" required placeholder="Phone number" className="field" /></label>
             <label className="block"><span className="sr-only">Delivery address</span><textarea name="address" required rows={3} placeholder="Delivery address" className="field" /></label>
           </div>

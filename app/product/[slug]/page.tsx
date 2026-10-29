@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import PageBanner from "@/components/PageBanner";
 import ProductCard from "@/components/ProductCard";
 import ProductActions from "@/components/shop/ProductActions";
+import { stockLabel } from "@/lib/stock";
 import Stars from "@/components/Stars";
 import { getCategories, getProduct, getProducts } from "@/lib/catalog";
 import { naira } from "@/lib/format";
@@ -45,7 +46,7 @@ export default async function ProductPage({ params }: Props) {
             <div className="mt-3 flex items-center gap-3"><Stars rating={product.rating} /><span className="text-sm text-muted">{product.rating}.0 rating</span></div>
             <p className="mt-4 text-3xl font-bold text-price">{naira(product.price)}{product.oldPrice ? <del className="ml-3 text-lg font-normal text-muted">{naira(product.oldPrice)}</del> : null}</p>
             <p className="mt-5 leading-7 text-muted">{product.description}</p>
-            <p className="mt-4 text-sm"><span className="font-semibold text-forest">Availability:</span> {product.stock > 0 ? <span className="text-price">In stock</span> : <span className="text-pink">Out of stock</span>}</p>
+            <p className="mt-4 text-sm"><span className="font-semibold text-forest">Availability:</span> {stockLabel(product.stock, product.lowStockThreshold) ? <span className="text-pink">{stockLabel(product.stock, product.lowStockThreshold)}</span> : <span className="text-price">In stock</span>}</p>
             <ProductActions product={product} />
             <ul className="mt-8 space-y-2 border-t border-line pt-6 text-sm text-muted">
               <li><span className="font-semibold text-ink">Imported</span> from the UK and US</li>

@@ -3,12 +3,13 @@ import { getSupabase } from "./supabase";
 
 type ProductRow = {
   id: number; slug: string; name: string; category_slug: string; price: number; old_price: number | null;
-  image: string; rating: number | null; description: string | null; tags: string[] | null; stock: number | null;
+  image: string; rating: number | null; description: string | null; tags: string[] | null; stock: number | null; low_stock_threshold?: number | null;
 };
 
 const fromRow = (r: ProductRow): Product => ({
   id: r.id, slug: r.slug, name: r.name, category: r.category_slug, price: r.price, oldPrice: r.old_price,
   image: r.image, rating: r.rating ?? 5, description: r.description ?? "", tags: r.tags ?? [], stock: r.stock ?? 0,
+  lowStockThreshold: r.low_stock_threshold ?? undefined,
 });
 
 /** Products from Supabase when connected, otherwise the demo list in data/products.ts. */

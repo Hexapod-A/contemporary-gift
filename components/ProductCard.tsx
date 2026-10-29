@@ -1,11 +1,13 @@
 import Link from "next/link";
 import type { Product } from "@/data/products";
 import { naira } from "@/lib/format";
+import { stockState } from "@/lib/stock";
 import { AddToCartLink, WishButton } from "./AddToCart";
 
 // Product card as on the old homepage: large photo, centred name, price, "Add to cart" link.
 export default function ProductCard({ product }: { product: Product }) {
   const off = product.oldPrice ? Math.round((1 - product.price / product.oldPrice) * 100) : 0;
+  const st = stockState(product.stock, product.lowStockThreshold);
   return (
     <article className="group relative flex flex-col bg-white px-2 pb-6 text-center">
       <div className="relative overflow-hidden">
@@ -22,6 +24,7 @@ export default function ProductCard({ product }: { product: Product }) {
         {product.oldPrice ? <del className="mr-2 font-normal text-muted">{naira(product.oldPrice)}</del> : null}
         {naira(product.price)}
       </p>
+      {st.kind === "low" && <p className="mt-1 text-[12px] font-semibold text-pink">Only {st.left} left</p>}
       <div className="mt-3"><AddToCartLink product={product} /></div>
     </article>
   );

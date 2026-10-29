@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "build:static": "node scripts/build-static.mjs",
-    "test": "node --test test/site.test.mjs"
+    "test": "node --import tsx --test test/site.test.mjs test/automations.test.ts",
+    "test:unit": "node --import tsx --test test/automations.test.ts"
   },
   "dependencies": {
     "next": "15.5.28",
@@ -22,6 +23,7 @@
     "typescript": "^5.6.3",
     "@types/react": "^19.1.0",
     "@types/node": "^22.10.0",
-    "@types/react-dom": "^19.1.0"
+    "@types/react-dom": "^19.1.0",
+    "tsx": "^4.19.2"
   }
 }

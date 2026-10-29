@@ -3,9 +3,17 @@
 import type { Product } from "@/data/products";
 import { useCart } from "./CartProvider";
 import { HeartIcon } from "./Icons";
+import { stockState } from "@/lib/stock";
 
 export function AddToCartLink({ product }: { product: Product }) {
   const { add } = useCart();
+  if (stockState(product.stock, product.lowStockThreshold).kind === "out") {
+    return (
+      <span aria-disabled="true" className="inline-flex items-center gap-1.5 border-b-2 border-line pb-0.5 text-[13px] font-bold uppercase tracking-wide text-muted">
+        Out of stock
+      </span>
+    );
+  }
   return (
     <button
       type="button"

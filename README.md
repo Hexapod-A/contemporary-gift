@@ -86,13 +86,79 @@ Add the same environment variables in your host's dashboard.
 `npm run build:static` creates a plain static site in `out/` using the demo products (the API route is left out).
 It can go on any static host, but checkout and accounts only work in the full deployment above.
 
+## 4. Automations
+
+Four things run on their own once their keys are set. Each one is optional: if its keys are missing it is skipped
+(with a line in the server log) and checkout keeps working.
+
+| Automation | What happens | Code |
+| --- | --- | --- |
+| Order confirmation | After Paystack confirms a payment, the customer gets an email (order number, items, total in ₦) and an SMS. The owner gets a "new order" email. | `app/api/paystack/verify/route.ts`, `lib/notify/*` |
+| Low-stock alerts | Paid quantities come off `products.stock`. When a product drops to its `low_stock_threshold` (default 5) or runs out, the owner gets an email (and an SMS if `STORE_ALERT_PHONE` is set). Product cards show "Only X left", sold-out items show "Out of stock" and can't be added to the cart. | `lib/stock.ts`, `supabase/migrations/20261029_automations.sql` |
+| Abandoned-cart follow-up | Carts of signed-in customers, and of visitors who typed their email at checkout, are saved in the `carts` table. A scheduled job (daily at 10 AM Lagos time on Vercel's free plan, hourly on Pro) emails ONE reminder for carts left 1–25 hours ago, with a link back to `/cart` that refills the items (signed link, valid 14 days). Paying marks the cart as recovered. | `app/api/cart/*`, `app/api/cron/abandoned-carts/route.ts`, `vercel.json` |
+| FAQ chat bubble | The pink bubble at the bottom right answers from the FAQ list in `data/faq.ts` (same list as the /faq page) plus the hours and contact details in `lib/site.ts`. It runs in the browser, needs no keys, and works on the static copy too. A "Chat with us on WhatsApp" button appears once `whatsapp` is filled in `lib/site.ts`. | `components/ChatBot.tsx`, `lib/chatbot.ts` |
+
+### Step 1: Supabase migration
+
+If your database was created before these automations, open **Supabase > SQL Editor** and run
+`supabase/migrations/20261029_automations.sql` once. (New databases get it from `schema.sql`.) It adds:
+
+- `products.low_stock_threshold` (default 5). The existing `products.stock` column is the stock count.
+- the `decrement_stock()` function, which takes stock down safely when an order is paid
+- the `carts` table for abandoned-cart reminders
+
+Then set real stock numbers in **Table Editor > products > stock**. Change `low_stock_threshold` per product if you want.
+
+### Step 2: Resend (emails)
+
+1. Sign up at resend.com. Go to **Domains > Add domain** and add your domain (e.g. `contemporarygifts.ng`).
+2. Add the DNS records Resend shows (SPF, DKIM) at your domain registrar. Wait until the domain shows **Verified**.
+3. **API Keys > Create API key** (sending access). Copy it into `RESEND_API_KEY`.
+4. Set `MAIL_FROM`, e.g. `Contemporary Gifts <orders@contemporarygifts.ng>`. It must use the verified domain.
+5. Set `STORE_ALERT_EMAIL` to the inbox that should get new-order and low-stock emails.
+6. Set `NEXT_PUBLIC_SITE_URL` to the live address, so the logo shows in emails and cart links work.
+
+### Step 3: Termii (SMS)
+
+1. Sign up at termii.com and fund the wallet.
+2. **Sender ID > Request new ID**, e.g. `CGifts` (max 11 characters). Approval by the networks takes a few days.
+3. Copy the API key from **API settings** into `TERMII_API_KEY` and the approved sender ID into `TERMII_SENDER_ID`.
+4. Optional: `STORE_ALERT_PHONE` (owner's number) for low-stock texts. If customers on DND don't get texts, set `TERMII_CHANNEL=dnd`.
+
+Phone numbers typed as `0801 234 5678`, `+234...` or `234...` are all accepted. To switch to another SMS company later,
+add a provider next to `termii` in `lib/notify/sms.ts` (one `send` function) and set `SMS_PROVIDER`.
+
+### Step 4: Vercel cron (abandoned carts)
+
+1. Add `CRON_SECRET` in **Vercel > Project > Settings > Environment Variables** (any long random string, e.g. `openssl rand -hex 32`).
+2. `vercel.json` already schedules `/api/cron/abandoned-carts`. Vercel sends the secret with each call, and
+   the route refuses calls without it. You can see the runs under **Vercel > Project > Settings > Cron Jobs**.
+3. The schedule is once a day (`0 9 * * *`, 10 AM Lagos), because Vercel's free Hobby plan only allows daily cron jobs
+   (an hourly schedule makes the deploy fail there). The reminder window is 1–25 hours, so a daily run still catches every cart.
+   On Vercel Pro, change the schedule to `0 * * * *` to check every hour.
+
+To test it by hand: `curl -H "Authorization: Bearer $CRON_SECRET" https://YOUR-SITE/api/cron/abandoned-carts`.
+
+### All the new environment variables
+
+`RESEND_API_KEY`, `MAIL_FROM`, `MAIL_REPLY_TO` (optional), `STORE_ALERT_EMAIL`, `STORE_ALERT_PHONE` (optional),
+`TERMII_API_KEY`, `TERMII_SENDER_ID`, `TERMII_CHANNEL` (optional), `SMS_PROVIDER` (optional), `CRON_SECRET`,
+`CART_TOKEN_SECRET` (optional), `ABANDONED_CART_MIN_HOURS` / `ABANDONED_CART_MAX_HOURS` (optional). They are listed in `.env.example`.
+Add them in Vercel, then redeploy.
+
+### Editing the chat answers
+
+Edit the questions and answers in `data/faq.ts` (the /faq page uses the same list). Hours, phone, email and WhatsApp
+come from `lib/site.ts`. Extra words the bot should understand (e.g. "ship" means delivery) are in `lib/chatbot.ts`.
+
 ## Tests
 
 ```bash
 npm test
 ```
 
-Checks the pages, viewport tags, product data, images and that no placeholder text is left in the build.
+Checks the pages, viewport tags, product data, images and that no placeholder text is left in the build (run `npm run build:static` first),
+plus unit tests for stock, low-stock alerts, cart links, chat answers, SMS numbers and the order email (`npm run test:unit`).
 
 ## Photo credits
 
