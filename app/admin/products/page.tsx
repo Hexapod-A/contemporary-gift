@@ -56,7 +56,7 @@ export default function ProductsPage() {
           <SearchBox value={q} onChange={setQ} placeholder="Search products" />
           <div className="grid grid-cols-2 gap-2 sm:flex">
             <Select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category" className="sm:w-48">
-              <option value="">Category: all</option>
+              <option value="">Category</option>
               {cats.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
             </Select>
             <Select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter" className="sm:w-40">
