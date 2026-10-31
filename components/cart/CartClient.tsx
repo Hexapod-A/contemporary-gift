@@ -262,7 +262,7 @@ function DeliveryNote({ quote, live, hasAddress }: { quote: QuoteState; live: Qu
   let warn = false;
   if (quote.kind === "error") { text = quote.msg ?? null; warn = true; }
   else if (live?.notice) { text = live.notice; warn = live.provider === "flat"; }
-  else if (live?.provider === "chowdeck") text = live.free ? "Free delivery by a Chowdeck rider." : "Live price from Chowdeck for your address. A rider is booked as soon as you pay.";
+  else if (live?.provider === "chowdeck") text = live.free ? "Free delivery by a Chowdeck rider." : "Live price from Chowdeck for your address. We'll arrange your rider once your order is confirmed.";
   else if (!hasAddress) text = "Enter your delivery address to see the exact delivery fee.";
   if (!text) return null;
   return <p className={`mt-3 rounded-lg px-3 py-2 text-xs leading-relaxed ${warn ? "bg-white text-ink" : "bg-white/60 text-muted"}`}>{text}</p>;
