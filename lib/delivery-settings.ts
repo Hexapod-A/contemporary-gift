@@ -26,7 +26,7 @@ export type DeliverySettings = {
 
 export const DEFAULT_DELIVERY: DeliverySettings = {
   chowdeckEnabled: true,
-  autoBook: true,
+  autoBook: false,
   pickupAddress: "",
   pickupLat: null,
   pickupLng: null,
