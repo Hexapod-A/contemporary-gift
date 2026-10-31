@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { body, fail, refreshShop, requireStaff } from "@/lib/admin/server";
-import { orderFromRow, ORDER_SELECT } from "@/lib/admin/server";
+import { orderFromRow, ORDER_SELECT_BASIC } from "@/lib/admin/server";
 import { isRole } from "@/lib/admin/roles";
 import { nairaToKobo } from "@/lib/admin/money";
 import type { ACustomer } from "@/lib/admin/types";
@@ -14,7 +14,7 @@ export async function GET(req: Request) {
   const id = new URL(req.url).searchParams.get("id");
   if (id) {
     const { data: prof } = await ctx.db.from("profiles").select("email").eq("id", id).maybeSingle();
-    let q = ctx.db.from("orders").select(ORDER_SELECT).order("created_at", { ascending: false }).limit(200);
+    let q = ctx.db.from("orders").select(ORDER_SELECT_BASIC).order("created_at", { ascending: false }).limit(200);
     q = prof?.email ? q.or(`user_id.eq.${id},email.eq."${prof.email.replace(/"/g, "")}"`) : q.eq("user_id", id);
     const { data, error } = await q;
     if (error) return fail(500, error.message);

@@ -5,6 +5,7 @@ import { faqs as demoFaqs } from "@/data/faq";
 import { site } from "@/lib/site";
 import { mergePrivate, pickEditable, type EditableSite, type PrivateSettings } from "@/lib/site-merge";
 import { nairaToKobo } from "./money";
+import type { DeliverySettings } from "@/lib/delivery-settings";
 import type { ACart, ACategory, ACustomer, AFaq, AOrder, AProduct } from "./types";
 
 export const DEMO_LOGIN = { email: "admin@demo", password: "demo1234" };
@@ -14,6 +15,7 @@ const AUTH = "cg-admin-demo-auth";
 export type DemoDb = {
   products: AProduct[]; categories: ACategory[]; orders: AOrder[]; customers: ACustomer[]; carts: ACart[];
   faqs: AFaq[]; site: EditableSite; private: PrivateSettings; seededAt: number;
+  delivery?: DeliverySettings;
 };
 
 const HOUR = 3_600_000;
@@ -50,6 +52,7 @@ function seed(now = Date.now()): DemoDb {
     return {
       id, reference: `demo_${id}`, orderNumber: `CG-${String(id).padStart(6, "0")}`, email: c[1], customerName: c[0], phone: c[2], address: c[3],
       amountKobo: sub + fee, status, createdAt: created, paidAt: status === "pending" ? null : created, userId: `demo-user-${(i % NAMES.length) + 1}`, items,
+      delivery: demoDelivery(status, i, fee, created),
     };
   });
   for (const cu of customers) {
@@ -73,6 +76,19 @@ function seed(now = Date.now()): DemoDb {
     site: pickEditable(site),
     private: mergePrivate({ lowStockDefault: 5 }),
     seededAt: now,
+  };
+}
+
+/** Sample delivery details so the Orders screen shows what Chowdeck orders look like. */
+function demoDelivery(status: string, i: number, feeKobo: number, at: string): AOrder["delivery"] {
+  if (status === "pending" || status === "cancelled") return null;
+  const map: Record<string, string> = { paid: i === 7 ? "booking_failed" : "preparing", processing: "awaiting_pickup", shipped: "in_transit", delivered: "completed" };
+  const ds = map[status] ?? "preparing";
+  return {
+    provider: "chowdeck", status: ds, feeKobo, costKobo: feeKobo || 180000, feeId: String(18900 + i), deliveryId: ds === "booking_failed" ? null : String(3100 + i),
+    reference: ds === "booking_failed" ? null : `demo_${1012 - i}`, trackingUrl: null,
+    error: ds === "booking_failed" ? "Insufficient wallet balance" : null, note: null, lat: null, lng: null, updatedAt: at,
+    events: [{ status: ds, at, source: "demo" }],
   };
 }
 

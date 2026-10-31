@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { cartFromRow, fail, orderFromRow, ORDER_SELECT, productFromRow, requireStaff } from "@/lib/admin/server";
+import { cartFromRow, fail, orderFromRow, ORDER_SELECT_BASIC, productFromRow, requireStaff } from "@/lib/admin/server";
 import { computeDashboard } from "@/lib/admin/dashboard";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const [p, o, c, k] = await Promise.all([
     db.from("products").select("*").order("id"),
-    db.from("orders").select(ORDER_SELECT).gte("created_at", since).order("created_at", { ascending: false }).limit(1000),
+    db.from("orders").select(ORDER_SELECT_BASIC).gte("created_at", since).order("created_at", { ascending: false }).limit(1000),
     db.from("profiles").select("created_at").gte("created_at", since),
     db.from("carts").select("id,email,customer_name,items,updated_at,reminded_at,recovered_at").is("recovered_at", null).limit(1000),
   ]);

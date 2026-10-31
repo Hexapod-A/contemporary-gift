@@ -6,7 +6,8 @@ import { lagosDayStart } from "@/lib/admin/dashboard";
 import { ORDER_STATUSES } from "@/lib/admin/roles";
 import type { AOrder } from "@/lib/admin/types";
 import OrderDetail from "@/components/admin/OrderDetail";
-import { Card, Empty, ErrorNote, fmtDate, Loading, PageHeader, SearchBox, Select, StatusBadge } from "@/components/admin/ui";
+import { adminDeliveryLabel, deliveryTone } from "@/lib/delivery-status";
+import { Badge, Card, Empty, ErrorNote, fmtDate, Loading, PageHeader, SearchBox, Select, StatusBadge } from "@/components/admin/ui";
 
 const RANGES: Record<string, number> = { today: 0, "7d": 6, "30d": 29 };
 
@@ -30,7 +31,7 @@ export default function OrdersPage() {
     const s = q.trim().toLowerCase();
     const from = range in RANGES ? lagosDayStart() - RANGES[range] * 86_400_000 : 0;
     return (list ?? []).filter((o) =>
-      (!status || o.status === status) && new Date(o.createdAt).getTime() >= from &&
+      (!status || o.status === status || (status === "delivery:failed" && ["booking_failed", "wallet_low"].includes(o.delivery?.status ?? ""))) && new Date(o.createdAt).getTime() >= from &&
       (!s || [o.orderNumber, o.customerName, o.email, o.phone, o.reference].some((v) => v?.toLowerCase().includes(s))));
   }, [list, q, status, range]);
 
@@ -43,6 +44,7 @@ export default function OrdersPage() {
           <div className="grid grid-cols-2 gap-2 sm:flex">
             <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status" className="sm:w-40">
               <option value="">All statuses</option>
+              <option value="delivery:failed">Rider booking failed</option>
               {ORDER_STATUSES.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
             </Select>
             <Select value={range} onChange={(e) => setRange(e.target.value)} aria-label="Date" className="sm:w-36">
@@ -68,7 +70,10 @@ export default function OrdersPage() {
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="text-sm font-bold text-ink">{formatKobo(o.amountKobo)}</p>
-                    <StatusBadge status={o.status} />
+                    <div className="flex flex-wrap justify-end gap-1">
+                      <StatusBadge status={o.status} />
+                      {o.delivery?.provider === "chowdeck" && <Badge tone={deliveryTone(o.delivery.status)}>{adminDeliveryLabel(o.delivery.status)}</Badge>}
+                    </div>
                   </div>
                 </button>
               </li>

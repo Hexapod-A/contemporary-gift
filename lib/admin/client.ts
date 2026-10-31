@@ -3,6 +3,7 @@
 // user's access token (the server checks the role on every call). Without: the demo store.
 import { getSupabase, hasSupabase } from "@/lib/supabase";
 import { mergePrivate, type EditableSite, type PrivateSettings } from "@/lib/site-merge";
+import { mergeDelivery, type DeliverySettings } from "@/lib/delivery-settings";
 import { computeDashboard, type Dashboard } from "./dashboard";
 import { loadDemo, saveDemo, type DemoDb } from "./demo";
 import { isOrderStatus, isRole, type Role } from "./roles";
@@ -35,6 +36,18 @@ function demo<T>(fn: (db: DemoDb) => T): Promise<T> {
     return out;
   });
 }
+
+export type ChowdeckStatus = {
+  keySet: boolean; keySource: "admin" | "env" | null; keyHint: string; webhookSecretSet: boolean; secretSource: "admin" | "env" | null;
+  envKeySet: boolean; baseUrl: string; blocker: string | null; missing: string[];
+  wallet: { balanceKobo: number; low: boolean } | { error: string } | null;
+  history: { at: string | null; reason: string; amountKobo: number; balanceKobo: number | null; category: string }[];
+  account: { account_name?: string; account_number?: string; bank_name?: string } | null;
+  webhookUrl: string;
+};
+export type DeliveryBundle = { settings: DeliverySettings; chowdeck: ChowdeckStatus | null };
+export type DeliveryAction = "book" | "refresh" | "cancel" | "redelivery_quote" | "redelivery";
+const DEMO_DELIVERY_MSG = "Demo mode: Chowdeck isn't called. On the live shop (with the database connected) this button talks to Chowdeck.";
 
 export type ContentBundle = { site: EditableSite; faqs: AFaq[]; private: PrivateSettings | null };
 
@@ -177,6 +190,26 @@ export const adminApi = {
           if (patch.private) db.private = mergePrivate(patch.private);
         })
       : call("/api/admin/content", { method: "PUT", body: JSON.stringify(patch) }).then(() => undefined),
+
+  delivery: (): Promise<DeliveryBundle> =>
+    DEMO ? demo((db) => ({ settings: mergeDelivery(db.delivery ?? null), chowdeck: null }))
+      : call<DeliveryBundle>("/api/admin/delivery"),
+
+  saveDelivery: (patch: { settings?: DeliverySettings; secrets?: { apiKey?: string | null; webhookSecret?: string | null } }): Promise<void> =>
+    DEMO
+      ? demo((db) => {
+          if (patch.secrets) throw new Error("Connect the database first: the Chowdeck key can only be saved on the live shop with Supabase set up.");
+          if (patch.settings) db.delivery = mergeDelivery(patch.settings);
+        })
+      : call("/api/admin/delivery", { method: "PUT", body: JSON.stringify(patch) }).then(() => undefined),
+
+  testChowdeck: (apiKey?: string): Promise<string> =>
+    DEMO ? Promise.reject(new Error("Connect the database first. Testing needs the live admin panel."))
+      : call<{ message: string }>("/api/admin/delivery", { method: "POST", body: JSON.stringify({ action: "test", apiKey: apiKey || undefined }) }).then((r) => r.message),
+
+  deliveryAction: (id: number, action: DeliveryAction, extra: { reason?: string; feeId?: string } = {}): Promise<{ message?: string; order?: AOrder | null; feeId?: string; amountKobo?: number }> =>
+    DEMO ? Promise.reject(new Error(DEMO_DELIVERY_MSG))
+      : call<{ message?: string; order?: AOrder | null; feeId?: string; amountKobo?: number }>("/api/admin/delivery", { method: "POST", body: JSON.stringify({ id, action, ...extra }) }),
 };
 
 /** Shrinks a photo to at most `max` px on the long side, as JPEG. */

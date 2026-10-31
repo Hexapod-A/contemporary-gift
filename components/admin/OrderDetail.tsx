@@ -5,6 +5,7 @@ import { formatKobo } from "@/lib/admin/money";
 import { ORDER_STATUSES } from "@/lib/admin/roles";
 import type { AOrder } from "@/lib/admin/types";
 import { useAdmin } from "./AdminShell";
+import DeliveryCard from "./DeliveryCard";
 import { Button, Card, ErrorNote, Field, fmtDate, Select, Sheet, StatusBadge } from "./ui";
 
 export default function OrderDetail({ order, onClose, onChanged }: { order: AOrder; onClose: () => void; onChanged: (o: AOrder) => void }) {
@@ -13,7 +14,7 @@ export default function OrderDetail({ order, onClose, onChanged }: { order: AOrd
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const subtotal = order.items.reduce((n, i) => n + i.unitPriceKobo * i.qty, 0);
-  const delivery = Math.max(0, order.amountKobo - subtotal);
+  const delivery = order.delivery?.feeKobo ?? Math.max(0, order.amountKobo - subtotal);
 
   const saveStatus = async () => {
     setBusy(true); setErr(null);
@@ -55,6 +56,7 @@ export default function OrderDetail({ order, onClose, onChanged }: { order: AOrd
           {order.address && <p className="mt-1 text-muted">{order.address}</p>}
           <Button variant="secondary" size="sm" onClick={resend} disabled={busy} className="mt-3">Resend confirmation email</Button>
         </Card>
+        <DeliveryCard order={order} onChanged={onChanged} />
         <Card className="p-4 text-sm">
           <h3 className="font-bold text-forest">Items</h3>
           <ul className="mt-2 divide-y divide-line">

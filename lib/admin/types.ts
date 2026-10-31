@@ -12,6 +12,14 @@ export type AOrderItem = { name: string; qty: number; unitPriceKobo: number };
 export type AOrder = {
   id: number; reference: string; orderNumber: string; email: string; customerName: string; phone: string; address: string;
   amountKobo: number; status: string; createdAt: string; paidAt: string | null; userId: string | null; items: AOrderItem[];
+  /** Missing on orders saved before the delivery migration. */
+  delivery?: ADelivery | null;
+};
+export type ADelivery = {
+  provider: string; status: string | null; feeKobo: number | null; costKobo: number | null; feeId: string | null;
+  deliveryId: string | null; reference: string | null; trackingUrl: string | null; error: string | null;
+  note: string | null; lat: number | null; lng: number | null; updatedAt: string | null;
+  events: { status: string; at: string; source?: string }[];
 };
 export type ACustomer = {
   id: string; email: string; fullName: string; phone: string; role: Role; disabled: boolean; createdAt: string;

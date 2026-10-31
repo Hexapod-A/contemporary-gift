@@ -198,6 +198,65 @@ Optional: under Settings, fill in the alert email/phone (otherwise `STORE_ALERT_
 Prices: the panel takes prices in ₦ and works in whole kobo internally, so ₦2,916.67 is stored exactly
 (the `price` column stays `numeric(12,2)` Naira, which the checkout already uses). Saved changes show on the shop at once.
 
+## 6. Delivery with Chowdeck (riders + live delivery fees)
+
+How it works for the customer: in the cart they type their delivery address (or tap **Use my current location**).
+The shop asks Chowdeck Relay for a live price from your store to that address and shows it as the delivery fee
+(price held for 15 minutes; checkout re-prices automatically after that). When they pay, the server re-checks that
+price (it is signed, so it can't be edited in the browser), saves the order and books a Chowdeck rider straight away.
+The thank-you screen and the confirmation email/SMS carry the live tracking link, and `/order/<reference>` shows the
+delivery status (it updates by itself). The customer also gets an email when the rider picks up and when it's delivered.
+
+Without Chowdeck connected, or if Chowdeck can't price an address, checkout uses the **flat delivery fee** from
+Admin > Settings and says it's an estimate. The site keeps working either way.
+
+### What you need to do (once)
+
+1. **Chowdeck business account**: sign up at https://dashboard.chowdeck.com.
+2. **API key**: Chowdeck dashboard > **Settings > Developer**. Copy the API key (and the webhook secret if it shows one).
+3. **Put the key in the shop**, either way works:
+   - Phone-friendly: open `/admin` > **Settings** > **Chowdeck delivery**, paste the key, tap **Save key**, then
+     **Test connection** (it reads your wallet balance; nothing is charged). This needs the Supabase database connected
+     (sections 1 and 5). The key is stored on the server only; the panel only ever shows its last 4 characters.
+   - Or in Vercel: Project > Settings > Environment Variables > `CHOWDECK_API_KEY` (and `CHOWDECK_WEBHOOK_SECRET`), then redeploy.
+4. **Webhook URL**: in the same Chowdeck Developer page set the webhook URL to
+   `https://contemporary-gift.vercel.app/api/chowdeck/webhook` (or your own domain + `/api/chowdeck/webhook`;
+   the admin panel shows the exact one with a Copy button).
+5. **Fund the Relay wallet**: rider fees come out of it. Admin > Settings shows the balance and your top-up bank
+   account (bank transfer). Set the **low-balance alert** (default ₦10,000) to get an email before it runs out.
+6. **Pickup point**: Admin > Settings > **Pickup & booking**: store address (and, if you're at the store, tap
+   **use this device's location** for exact coordinates), pickup contact name and phone (the rider calls it). Save.
+7. **Database columns**: run `supabase/migrations/20261031_chowdeck_delivery.sql` in Supabase > SQL Editor.
+   (Until you do, orders still save; they just don't store delivery details.)
+
+### Day to day
+
+- **Admin > Orders** shows a delivery badge per order. Open an order for the Delivery card: Chowdeck status,
+  what the customer paid vs what Chowdeck charged, the tracking link, and buttons to **Book rider / Retry booking**,
+  **Refresh status**, **Cancel delivery** (with a reason; Chowdeck refunds the wallet) and **Request redelivery**
+  (shows the fee first). The status filter has **Rider booking failed**.
+- If a booking fails (wallet too low, address outside Chowdeck's area, Chowdeck down) the order is still saved and
+  paid, it's marked **Booking failed** or **Wallet low – not booked**, and you get an email with the reason. Top up
+  or fix it, then press **Retry booking**.
+- Before every booking the shop checks the wallet covers the fee (as Chowdeck recommends).
+- Switches in Settings: **Use Chowdeck for delivery** (off = flat fee for everyone) and **Book the rider automatically
+  when paid** (off = book from the order screen when the package is ready).
+- **Free delivery from** still applies: the customer pays nothing and the store pays the rider fee from the wallet.
+
+### Files
+
+`lib/chowdeck.ts` (API client), `lib/delivery.ts` (quotes, signed quote tokens, booking, alerts),
+`lib/delivery-updates.ts` (status updates + emails), `lib/delivery-status.ts` / `lib/delivery-settings.ts` (shared words and settings),
+`app/api/delivery/quote` (checkout price), `app/api/paystack/verify` (payment check + booking),
+`app/api/chowdeck/webhook` (status events), `app/api/orders/track` + `app/order/[reference]` (customer status page),
+`app/api/admin/delivery` (settings, key, wallet, order actions), `components/admin/ChowdeckSettings.tsx`, `components/admin/DeliveryCard.tsx`.
+
+Notes from Chowdeck's docs: API base `https://api.chowdeck.com` (the guides also mention `api.relay.chowdeck.com`, which
+doesn't resolve; set `CHOWDECK_BASE_URL` if Chowdeck tells you otherwise). No sandbox/test host is documented, so the
+first real booking is a real rider: test with a cheap order to an address near the store and cancel it from the admin
+panel if needed. Fee quotes expire (no time given in the docs); the shop re-quotes automatically when Chowdeck says a
+quote expired.
+
 ## Tests
 
 ```bash

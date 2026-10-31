@@ -9,7 +9,16 @@ export const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\
 const esc = (s: string | number) => String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
 
 export type OrderLine = { name: string; qty: number; unitPrice: number };
-export type OrderInfo = { orderNumber: string; reference: string; customerName: string; email: string; phone: string; address: string; lines: OrderLine[]; subtotal: number; delivery: number; total: number };
+export type OrderInfo = {
+  orderNumber: string; reference: string; customerName: string; email: string; phone: string; address: string; lines: OrderLine[]; subtotal: number; delivery: number; total: number;
+  /** Set when a Chowdeck rider was booked. */
+  trackingUrl?: string | null;
+  /** True when the delivery fee was the flat estimate (no live Chowdeck quote). */
+  deliveryEstimate?: boolean;
+};
+
+/** The customer's order status page on this site. */
+export const orderPageUrl = (reference: string) => `${siteUrl()}/order/${encodeURIComponent(reference)}`;
 
 function layout(title: string, body: string) {
   const base = siteUrl();
@@ -43,7 +52,11 @@ export function orderConfirmationEmail(o: OrderInfo) {
 ${itemsTable(o.lines, [["Subtotal", o.subtotal], ["Delivery", o.delivery], ["Total paid", o.total]])}
 <p style="margin:0 0 4px;font-size:14px"><strong>Delivery details</strong></p>
 <p style="margin:0;font-size:14px;line-height:21px;color:${C.muted}">${esc(o.customerName)}<br>${esc(o.phone)}<br>${esc(o.address)}</p>
-<p style="margin:20px 0 0;font-size:14px;line-height:21px">We'll contact you about delivery. Questions? Just reply to this email${site.phone ? ` or call ${esc(site.phone)}` : ""}.</p>`;
+${o.trackingUrl
+  ? `<p style="margin:20px 0 0;font-size:14px;line-height:21px">A Chowdeck rider has been booked for your delivery. Follow it live:</p>${button(o.trackingUrl, "Track my delivery")}`
+  : `<p style="margin:20px 0 0;font-size:14px;line-height:21px">We'll contact you about delivery.</p>`}
+${siteUrl() ? `<p style="margin:12px 0 0;font-size:14px"><a href="${orderPageUrl(o.reference)}" style="color:${C.pink}">See your order status</a></p>` : ""}
+<p style="margin:16px 0 0;font-size:14px;line-height:21px">Questions? Just reply to this email${site.phone ? ` or call ${esc(site.phone)}` : ""}.</p>`;
   const text = `Thank you for your order!\nOrder number: ${o.orderNumber}\n${o.lines.map((l) => `${l.name} x ${l.qty}: ${naira(l.unitPrice * l.qty)}`).join("\n")}\nDelivery: ${naira(o.delivery)}\nTotal paid: ${naira(o.total)}\n\n${site.name}`;
   return { subject: `Order ${o.orderNumber} confirmed - ${site.name}`, html: layout("Order confirmed", body), text };
 }
@@ -56,7 +69,47 @@ ${itemsTable(o.lines, [["Subtotal", o.subtotal], ["Delivery", o.delivery], ["Tot
 }
 
 export function orderSms(o: OrderInfo) {
-  return `${site.name}: thank you! Order ${o.orderNumber} is confirmed. Total paid ${naira(o.total)}. We'll contact you about delivery.`;
+  return o.trackingUrl
+    ? `${site.name}: thank you! Order ${o.orderNumber} is confirmed. Total paid ${naira(o.total)}. Track your rider: ${o.trackingUrl}`
+    : `${site.name}: thank you! Order ${o.orderNumber} is confirmed. Total paid ${naira(o.total)}. We'll contact you about delivery.`;
+}
+
+export type DeliveryUpdate = { orderNumber: string; reference: string; customerName: string; stage: "on_the_way" | "delivered"; trackingUrl?: string | null };
+
+/** Sent to the customer when the rider picks the order up, and when it is delivered. */
+export function deliveryUpdateEmail(d: DeliveryUpdate) {
+  const first = d.customerName.split(" ")[0] || "there";
+  const onWay = d.stage === "on_the_way";
+  const title = onWay ? "Your order is on the way" : "Your order has been delivered";
+  const body = `<h1 style="margin:0 0 8px;font:700 24px Georgia,serif;color:${C.forest}">${title}</h1>
+<p style="margin:0 0 8px;line-height:22px">Hi ${esc(first)}, ${onWay ? "your rider has picked up your order and is heading to you now." : "your order was delivered. We hope you love it!"}</p>
+<p style="margin:0;font-size:14px"><strong>Order number:</strong> ${esc(d.orderNumber)}</p>
+${onWay && d.trackingUrl ? button(d.trackingUrl, "Track my delivery") : ""}
+${siteUrl() ? `<p style="margin:16px 0 0;font-size:14px"><a href="${orderPageUrl(d.reference)}" style="color:${C.pink}">See your order status</a></p>` : ""}`;
+  const text = `${title}. Order ${d.orderNumber}.${onWay && d.trackingUrl ? ` Track: ${d.trackingUrl}` : ""}\n${site.name}`;
+  return { subject: `${title} - ${d.orderNumber}`, html: layout(title, body), text };
+}
+
+/** Sent to the owner when the Chowdeck Relay wallet drops below the low-balance level. */
+export function lowWalletEmail(d: { balanceKobo: number; thresholdNaira: number; account: { account_name?: string; account_number?: string; bank_name?: string } | null; adminUrl: string }) {
+  const acct = d.account?.account_number
+    ? `<p style="margin:12px 0 0;font-size:14px;line-height:21px">Top up by bank transfer to your Relay account:<br><strong>${esc(d.account.bank_name ?? "")}</strong> &middot; <strong>${esc(d.account.account_number)}</strong><br>${esc(d.account.account_name ?? "")}</p>`
+    : "";
+  const body = `<h1 style="margin:0 0 8px;font:700 22px Georgia,serif;color:${C.forest}">Chowdeck wallet is running low</h1>
+<p style="margin:0;font-size:14px;line-height:21px">Your Relay wallet has <strong>${naira(d.balanceKobo / 100)}</strong>, under your ${naira(d.thresholdNaira)} alert level. Riders can't be booked when it runs out.</p>
+${acct}
+${d.adminUrl ? button(d.adminUrl, "Open delivery settings") : ""}`;
+  return { subject: `Chowdeck wallet low: ${naira(d.balanceKobo / 100)} left`, html: layout("Wallet low", body) };
+}
+
+/** Sent to the owner when a paid order's Chowdeck rider could not be booked automatically. */
+export function deliveryFailedAlertEmail(d: { orderNumber: string; reference: string; customerName: string; address: string; error: string; adminUrl: string }) {
+  const body = `<h1 style="margin:0 0 8px;font:700 22px Georgia,serif;color:${C.forest}">Rider booking failed: ${esc(d.orderNumber)}</h1>
+<p style="margin:0;font-size:14px;line-height:21px">The order is paid and saved, but Chowdeck did not book the rider.<br><strong>Reason:</strong> ${esc(d.error)}</p>
+<p style="margin:12px 0 0;font-size:14px;line-height:21px;color:${C.muted}">${esc(d.customerName)}<br>${esc(d.address)}</p>
+${d.adminUrl ? button(d.adminUrl, "Open the order and retry") : ""}
+<p style="margin:0;font-size:12px;color:${C.muted}">Common causes: the Relay wallet needs funding, or the address is outside Chowdeck's area.</p>`;
+  return { subject: `Action needed: rider not booked for ${d.orderNumber}`, html: layout("Rider booking failed", body) };
 }
 
 export type LowStockItem = { name: string; after: number; threshold: number; alert: "low" | "out" };

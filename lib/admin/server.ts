@@ -8,7 +8,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { canOpenAdmin, canUseArea, isRole, type AdminArea, type Role } from "./roles";
 import { nairaToKobo } from "./money";
 import { orderNumber } from "@/lib/notify/templates";
-import type { ACart, AOrder, AProduct } from "./types";
+import type { ACart, ADelivery, AOrder, AProduct } from "./types";
 import { cleanLines } from "@/lib/carts";
 
 export type StaffContext = { db: SupabaseClient; user: User; role: Role };
@@ -50,14 +50,37 @@ type OrderRow = {
   id: number; reference: string; email: string; customer_name: string | null; phone: string | null; address: string | null;
   amount: number | string; status: string; created_at: string; paid_at: string | null; user_id: string | null;
   order_items?: { product_name: string; quantity: number; unit_price: number | string }[];
+  delivery_provider?: string | null; delivery_status?: string | null; delivery_fee?: number | string | null; delivery_cost?: number | string | null;
+  chowdeck_fee_id?: string | null; chowdeck_delivery_id?: string | null; chowdeck_reference?: string | null; tracking_url?: string | null;
+  delivery_error?: string | null; delivery_note?: string | null; delivery_lat?: number | null; delivery_lng?: number | null;
+  delivery_updated_at?: string | null; delivery_events?: unknown;
 };
+const deliveryFromRow = (r: OrderRow): ADelivery | null =>
+  r.delivery_provider === undefined ? null : {
+    provider: r.delivery_provider ?? "flat", status: r.delivery_status ?? null,
+    feeKobo: r.delivery_fee == null ? null : nairaToKobo(r.delivery_fee), costKobo: r.delivery_cost == null ? null : nairaToKobo(r.delivery_cost),
+    feeId: r.chowdeck_fee_id ?? null, deliveryId: r.chowdeck_delivery_id ?? null, reference: r.chowdeck_reference ?? null,
+    trackingUrl: r.tracking_url ?? null, error: r.delivery_error ?? null, note: r.delivery_note ?? null,
+    lat: r.delivery_lat ?? null, lng: r.delivery_lng ?? null, updatedAt: r.delivery_updated_at ?? null,
+    events: Array.isArray(r.delivery_events) ? (r.delivery_events as ADelivery["events"]) : [],
+  };
 export const orderFromRow = (r: OrderRow): AOrder => ({
   id: r.id, reference: r.reference, orderNumber: orderNumber(r.id, r.reference), email: r.email, customerName: r.customer_name ?? "",
   phone: r.phone ?? "", address: r.address ?? "", amountKobo: nairaToKobo(r.amount), status: r.status, createdAt: r.created_at,
   paidAt: r.paid_at, userId: r.user_id,
   items: (r.order_items ?? []).map((i) => ({ name: i.product_name, qty: i.quantity, unitPriceKobo: nairaToKobo(i.unit_price) })),
+  delivery: deliveryFromRow(r),
 });
-export const ORDER_SELECT = "id,reference,email,customer_name,phone,address,amount,status,created_at,paid_at,user_id,order_items(product_name,quantity,unit_price)";
+export const ORDER_SELECT_BASIC = "id,reference,email,customer_name,phone,address,amount,status,created_at,paid_at,user_id,order_items(product_name,quantity,unit_price)";
+export const ORDER_SELECT = ORDER_SELECT_BASIC +
+  ",delivery_provider,delivery_status,delivery_fee,delivery_cost,chowdeck_fee_id,chowdeck_delivery_id,chowdeck_reference,tracking_url,delivery_error,delivery_note,delivery_lat,delivery_lng,delivery_updated_at,delivery_events";
+
+/** Orders select that still works before the delivery migration is run. */
+export async function selectOrders<T>(run: (select: string) => PromiseLike<{ data: T | null; error: { message: string } | null }>) {
+  const r = await run(ORDER_SELECT);
+  if (r.error && /delivery_|chowdeck_|tracking_url|column/i.test(r.error.message)) return run(ORDER_SELECT_BASIC);
+  return r;
+}
 
 type CartRow = { id: string; email: string; customer_name: string | null; items: unknown; updated_at: string; reminded_at: string | null; recovered_at: string | null };
 export const cartFromRow = (r: CartRow): ACart => {
