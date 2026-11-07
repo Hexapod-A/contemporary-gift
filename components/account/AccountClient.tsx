@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
+import PasswordInput from "@/components/PasswordInput";
 import { naira } from "@/lib/format";
 import { useSite } from "@/lib/site-context";
 import { getSupabase, hasSupabase } from "@/lib/supabase";
@@ -13,7 +14,8 @@ export default function AccountClient() {
   const site = useSite();
   const sb = getSupabase();
   const [user, setUser] = useState<User | null>(null);
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup" | "forgot">("login");
+  const [recovering, setRecovering] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -21,7 +23,10 @@ export default function AccountClient() {
   useEffect(() => {
     if (!sb) return;
     sb.auth.getUser().then(({ data }) => setUser(data.user));
-    const { data } = sb.auth.onAuthStateChange((_e, session) => setUser(session?.user ?? null));
+    const { data } = sb.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") setRecovering(true);
+      setUser(session?.user ?? null);
+    });
     return () => data.subscription.unsubscribe();
   }, [sb]);
 
@@ -36,8 +41,14 @@ export default function AccountClient() {
     if (!sb) return;
     const f = new FormData(e.currentTarget);
     const email = String(f.get("email"));
-    const password = String(f.get("password"));
+    const password = String(f.get("password") ?? "");
     setBusy(true); setMsg(null);
+    if (mode === "forgot") {
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/account` });
+      setBusy(false);
+      setMsg(error ? error.message : "If that email has an account, we've sent a link to reset your password. Check your inbox and spam.");
+      return;
+    }
     const { error } = mode === "login"
       ? await sb.auth.signInWithPassword({ email, password })
       : await sb.auth.signUp({ email, password, options: { data: { full_name: String(f.get("name") ?? "") } } });
@@ -45,6 +56,30 @@ export default function AccountClient() {
     if (error) setMsg(error.message);
     else if (mode === "signup") setMsg("Account created. Check your email to confirm, then sign in.");
   };
+
+  const saveNewPassword = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!sb) return;
+    const password = String(new FormData(e.currentTarget).get("password") ?? "");
+    setBusy(true); setMsg(null);
+    const { error } = await sb.auth.updateUser({ password });
+    setBusy(false);
+    if (error) setMsg(error.message);
+    else { setRecovering(false); setMsg("Password changed. You're signed in."); }
+  };
+
+  if (user && recovering) {
+    return (
+      <section className="mx-auto max-w-md px-4 py-12 lg:py-16">
+        <h2 className="text-2xl font-bold text-forest">Choose a new password</h2>
+        <form onSubmit={saveNewPassword} className="mt-6 space-y-3">
+          <label className="block"><span className="mb-1 block text-sm font-semibold">New password</span><PasswordInput name="password" minLength={6} required autoComplete="new-password" className="field" /></label>
+          <button type="submit" disabled={busy} className="btn-pink w-full py-3.5 disabled:opacity-60">{busy ? "Please wait..." : "Save new password"}</button>
+        </form>
+        {msg && <p role="status" className="mt-4 text-sm text-pink-dark">{msg}</p>}
+      </section>
+    );
+  }
 
   if (user) {
     return (
@@ -77,7 +112,7 @@ export default function AccountClient() {
     <section className="mx-auto max-w-md px-4 py-12 lg:py-16">
       <div className="flex rounded-full bg-cream p-1">
         {(["login", "signup"] as const).map((m) => (
-          <button key={m} type="button" onClick={() => { setMode(m); setMsg(null); }} className={`flex-1 rounded-full py-2.5 text-sm font-bold transition ${mode === m ? "bg-pink text-white" : "text-ink"}`}>
+          <button key={m} type="button" onClick={() => { setMode(m); setMsg(null); }} className={`flex-1 rounded-full py-2.5 text-sm font-bold transition ${mode === m || (m === "login" && mode === "forgot") ? "bg-pink text-white" : "text-ink"}`}>
             {m === "login" ? "Sign in" : "Create account"}
           </button>
         ))}
@@ -85,8 +120,11 @@ export default function AccountClient() {
       <form onSubmit={submit} className="mt-6 space-y-3">
         {mode === "signup" && <label className="block"><span className="mb-1 block text-sm font-semibold">Full name</span><input name="name" className="field" /></label>}
         <label className="block"><span className="mb-1 block text-sm font-semibold">Email address</span><input name="email" type="email" required className="field" /></label>
-        <label className="block"><span className="mb-1 block text-sm font-semibold">Password</span><input name="password" type="password" minLength={6} required className="field" /></label>
-        <button type="submit" disabled={busy || !hasSupabase} className="btn-pink w-full py-3.5 disabled:opacity-60">{busy ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}</button>
+        {mode !== "forgot" && <label className="block"><span className="mb-1 block text-sm font-semibold">Password</span><PasswordInput name="password" minLength={6} required autoComplete={mode === "login" ? "current-password" : "new-password"} className="field" /></label>}
+        {mode === "forgot" && <p className="text-sm text-muted">Enter your email and we&apos;ll send you a link to reset your password.</p>}
+        <button type="submit" disabled={busy || !hasSupabase} className="btn-pink w-full py-3.5 disabled:opacity-60">{busy ? "Please wait..." : mode === "login" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}</button>
+        {mode === "login" && <button type="button" onClick={() => { setMode("forgot"); setMsg(null); }} className="block w-full text-center text-sm font-semibold text-pink">Forgot password?</button>}
+        {mode === "forgot" && <button type="button" onClick={() => { setMode("login"); setMsg(null); }} className="block w-full text-center text-sm font-semibold text-pink">Back to sign in</button>}
       </form>
       {!hasSupabase && <p className="mt-4 rounded-lg bg-pink-cream p-4 text-sm text-ink">Customer accounts are coming soon. For order updates, {site.phone ? <>call or WhatsApp us on <a href={site.phoneHref} className="font-semibold text-pink">{site.phone}</a></> : <>email us at <a href={`mailto:${site.email}`} className="font-semibold text-pink">{site.email}</a></>}.</p>}
       {msg && <p role="status" className="mt-4 text-sm text-pink-dark">{msg}</p>}
