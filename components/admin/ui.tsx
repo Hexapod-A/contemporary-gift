@@ -32,7 +32,7 @@ export function Field({ label, hint, children, className = "" }: { label: string
   );
 }
 
-const inputCls = "block w-full min-w-0 rounded-lg border border-line bg-white px-3 py-2.5 text-[16px] text-ink outline-none transition placeholder:text-[#a3a3a3] focus:border-pink focus:ring-2 focus:ring-pink/20 sm:text-sm";
+export const inputCls = "block w-full min-w-0 rounded-lg border border-line bg-white px-3 py-2.5 text-[16px] text-ink outline-none transition placeholder:text-[#a3a3a3] focus:border-pink focus:ring-2 focus:ring-pink/20 sm:text-sm";
 export const Input = ({ className = "", ...p }: React.InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(inputCls, className)} />;
 export const TextArea = ({ className = "", ...p }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={cx(inputCls, "min-h-[96px]", className)} />;
 export const Select = ({ className = "", ...p }: React.SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(inputCls, "pr-8", className)} />;
