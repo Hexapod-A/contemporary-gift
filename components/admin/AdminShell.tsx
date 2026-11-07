@@ -7,7 +7,8 @@ import { getSupabase } from "@/lib/supabase";
 import { adminApi, DEMO } from "@/lib/admin/client";
 import { DEMO_LOGIN, demoSignIn, demoSignOut, demoSignedIn, resetDemo } from "@/lib/admin/demo";
 import { canUseArea, type AdminArea, type Role } from "@/lib/admin/roles";
-import { Button, cx, ErrorNote, Field, Input, Loading } from "./ui";
+import PasswordInput from "@/components/PasswordInput";
+import { Button, cx, ErrorNote, Field, Input, inputCls, Loading } from "./ui";
 
 type Toast = { id: number; text: string; kind: "ok" | "error" };
 type Ctx = { email: string; role: Role; demo: boolean; toast: (text: string, kind?: "ok" | "error") => void; can: (a: AdminArea) => boolean };
@@ -124,7 +125,7 @@ function SignIn({ error, onDone, onError }: { error?: string; onDone: () => void
       <form onSubmit={submit} className="space-y-4 rounded-xl border border-line bg-white p-5 shadow-card">
         {error && <ErrorNote>{error}</ErrorNote>}
         <Field label="Email"><Input name="email" type="text" inputMode="email" autoComplete="username" required /></Field>
-        <Field label="Password"><Input name="password" type="password" autoComplete="current-password" required /></Field>
+        <Field label="Password"><PasswordInput name="password" autoComplete="current-password" required className={inputCls} /></Field>
         <Button type="submit" disabled={busy} className="w-full">{busy ? "Signing in…" : "Sign in"}</Button>
       </form>
       {DEMO ? (
