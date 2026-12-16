@@ -251,8 +251,8 @@ Admin > Settings and says it's an estimate. The site keeps working either way.
 `app/api/chowdeck/webhook` (status events), `app/api/orders/track` + `app/order/[reference]` (customer status page),
 `app/api/admin/delivery` (settings, key, wallet, order actions), `components/admin/ChowdeckSettings.tsx`, `components/admin/DeliveryCard.tsx`.
 
-Notes from Chowdeck's docs: wallet calls use `api.relay.chowdeck.com` (override with `CHOWDECK_RELAY_BASE_URL`);
-other calls use `api.chowdeck.com`. No sandbox/test host is documented, so the
+Notes from Chowdeck's docs: API base `https://api.chowdeck.com` (the guides also mention `api.relay.chowdeck.com`, which
+doesn't resolve; set `CHOWDECK_BASE_URL` if Chowdeck tells you otherwise). No sandbox/test host is documented, so the
 first real booking is a real rider: test with a cheap order to an address near the store and cancel it from the admin
 panel if needed. Fee quotes expire (no time given in the docs); the shop re-quotes automatically when Chowdeck says a
 quote expired.
