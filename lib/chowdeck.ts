@@ -5,12 +5,13 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getSupabaseAdmin } from "./supabase";
 
-// The API reference lists https://api.chowdeck.com (the guides show api.relay.chowdeck.com, which
-// does not resolve). No separate sandbox host is documented; override with CHOWDECK_BASE_URL if
-// Chowdeck gives you one.
+// Other calls use https://api.chowdeck.com; wallet calls use api.relay.chowdeck.com
+// (override with CHOWDECK_RELAY_BASE_URL). Override the other-host calls with CHOWDECK_BASE_URL.
 export const DEFAULT_CHOWDECK_BASE_URL = "https://api.chowdeck.com";
 
 const baseUrl = () => (process.env.CHOWDECK_BASE_URL || DEFAULT_CHOWDECK_BASE_URL).trim().replace(/\/+$/, "");
+export const DEFAULT_RELAY_BASE_URL = "https://api.relay.chowdeck.com";
+const relayBaseUrl = () => (process.env.CHOWDECK_RELAY_BASE_URL || DEFAULT_RELAY_BASE_URL).trim().replace(/\/+$/, "");
 
 // ---------- credentials ----------
 // Order: the key saved in Admin > Settings > Delivery (Supabase settings row "chowdeck_secrets",
@@ -61,13 +62,13 @@ export class ChowdeckError extends Error {
 
 type Envelope<T> = { status?: string; message?: string; data?: T };
 
-async function call<T>(method: "GET" | "POST", path: string, body?: unknown, opts: { key?: string; timeoutMs?: number } = {}): Promise<T> {
+async function call<T>(method: "GET" | "POST", path: string, body?: unknown, opts: { key?: string; timeoutMs?: number; baseUrl?: string } = {}): Promise<T> {
   const key = opts.key || (await chowdeckCreds()).key;
   if (!key) throw new ChowdeckError("Chowdeck is not connected (no API key saved in Admin > Settings or CHOWDECK_API_KEY).", 0);
   const timeoutMs = opts.timeoutMs ?? 15_000;
   let res: Response;
   try {
-    res = await fetch(baseUrl() + path, {
+    res = await fetch((opts.baseUrl ?? baseUrl()) + path, {
       method,
       headers: { Authorization: `Bearer ${key}`, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
       body: body ? JSON.stringify(body) : undefined,
@@ -149,18 +150,18 @@ export const requestRedelivery = (reference: string, feeId: number | string) =>
   });
 
 /** Harmless call used by "Test connection". Pass a key to test one before saving it. */
-export const getWalletBalance = (key?: string) => call<{ balance: number }>("GET", "/relay/wallet/balance", undefined, { key });
+export const getWalletBalance = (key?: string) => call<{ balance: number }>("GET", "/relay/wallet/balance", undefined, { key, baseUrl: relayBaseUrl() });
 export type WalletTxn = { id?: number; reason?: string; balance?: number; difference?: number; category?: string; currency?: string; created_at?: string };
 /** Wallet transactions (kobo; difference is negative for deductions). Dates are ISO (YYYY-MM-DD). */
 export function getWalletHistory(startDate?: string, endDate?: string) {
   const q = new URLSearchParams();
   if (startDate) q.set("start_date", startDate);
   if (endDate) q.set("end_date", endDate);
-  return call<{ history?: WalletTxn[] } | WalletTxn[]>("GET", `/relay/wallet/history${q.size ? `?${q}` : ""}`).then((r) => (Array.isArray(r) ? r : r?.history ?? []));
+  return call<{ history?: WalletTxn[] } | WalletTxn[]>("GET", `/relay/wallet/history${q.size ? `?${q}` : ""}`, undefined, { baseUrl: relayBaseUrl() }).then((r) => (Array.isArray(r) ? r : r?.history ?? []));
 }
 
 export const getVirtualAccount = () =>
-  call<{ account_name?: string; account_number?: string; bank_name?: string; bank_code?: string }>("GET", "/relay/wallet/virtual-account");
+  call<{ account_name?: string; account_number?: string; bank_name?: string; bank_code?: string }>("GET", "/relay/wallet/virtual-account", undefined, { baseUrl: relayBaseUrl() });
 
 /** True when Chowdeck says the fee id can no longer be used. */
 export const isExpiredFeeError = (e: unknown) => e instanceof ChowdeckError && /expired/i.test(e.message);
