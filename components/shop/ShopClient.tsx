@@ -32,7 +32,7 @@ export default function ShopClient({ products, categories }: { products: Product
     let out = products.filter((p) =>
       (category === "all" || p.category === category) &&
       p.price <= max &&
-      (!term || p.name.toLowerCase().includes(term) || p.description.toLowerCase().includes(term) || p.category.includes(term)),
+      (!term || (p.name ?? "").toLowerCase().includes(term) || (p.description ?? "").toLowerCase().includes(term) || (p.category ?? "").includes(term)),
     );
     if (sort === "price-asc") out = [...out].sort((a, b) => a.price - b.price);
     if (sort === "price-desc") out = [...out].sort((a, b) => b.price - a.price);
